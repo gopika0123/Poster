@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Q&A Poster Generator</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 0;
+      display: flex;
+      height: 100vh;
+    }
+    .controls {
+      width: 30%;
+      padding: 1em;
+      border-right: 1px solid #ccc;
+      overflow-y: auto;
+    }
+    .poster-container {
+      flex: 1;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: #f0f0f0;
+      position: relative;
+    }
+    .poster {
+      width: 80%;
+      min-height: 70%;
+      padding: 2em;
+      border-radius: 12px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+      background: white;
+      text-align: center;
+    }
+    .poster h2 {
+      margin-top: 0;
+    }
+    .poster img {
+      max-width: 120px;
+      margin: 1em auto;
+      display: block;
+    }
+    .qa {
+      margin-bottom: 1em;
+      text-align: left;
+    }
+    .qa h3 {
+      margin: 0 0 .2em;
+    }
+    .fullscreen {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      background: rgba(0,0,0,0.8);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      z-index: 999;
+    }
+    .fullscreen .poster {
+      width: 90%;
+      height: auto;
+      max-height: 90%;
+      overflow-y: auto;
+    }
+    .close-btn {
+      position: absolute;
+      top: 20px;
+      right: 20px;
+      background: red;
+      color: white;
+      border: none;
+      padding: 10px 14px;
+      cursor: pointer;
+      border-radius: 6px;
+    }
+    .action-btn {
+      margin-top: 10px;
+      color: white;
+      border: none;
+      padding: 10px 14px;
+      cursor: pointer;
+      border-radius: 6px;
+      display: block;
+    }
+    .download-btn { background: green; }
+    .copy-btn { background: blue; }
+  </style>
+</head>
+<body>
+  <div class="controls">
+    <h2>Create Poster</h2>
+    <div id="qa-inputs"></div>
+    <button onclick="addQA()">Add Q&A</button>
+    <br/><br/>
+    <label>Background Color: <input type="color" id="bgColor" value="#ffffff"></label><br/><br/>
+    <label>Text Color: <input type="color" id="textColor" value="#000000"></label><br/><br/>
+    <label>Accent Color: <input type="color" id="accentColor" value="#007BFF"></label><br/><br/>
+    <label>Add Icon: <input type="file" id="posterImage" accept="image/*"></label><br/><br/>
+    <button onclick="generatePoster()">Generate Poster</button>
+    <button onclick="enlargePoster()">Enlarge Poster</button>
+    <button onclick="downloadPoster()" class="action-btn download-btn">Download for WhatsApp</button>
+    <button onclick="copyPoster()" class="action-btn copy-btn">Copy to WhatsApp Status</button>
+  </div>
+  <div class="poster-container">
+    <div class="poster" id="poster">
+      <h2 id="posterTitle">Questions & Answers</h2>
+      <div id="posterImageContainer"></div>
+      <div id="posterContent"></div>
+    </div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script>
+    let qaCount = 0;
+    let uploadedImage = null;
+
+    function addQA() {
+      qaCount++;
+      const div = document.createElement('div');
+      div.innerHTML = `
+        <label>Q${qaCount}: <input type="text" class="question"></label><br/>
+        <label>A${qaCount}: <input type="text" class="answer"></label><br/><br/>
+      `;
+      document.getElementById('qa-inputs').appendChild(div);
+    }
+
+    document.getElementById('posterImage').addEventListener('change', function(e) {
+      const file = e.target.files[0];
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = function(evt) {
+          uploadedImage = evt.target.result;
+        };
+        reader.readAsDataURL(file);
+      }
+    });
+
+    function generatePoster() {
+      const questions = document.querySelectorAll('.question');
+      const answers = document.querySelectorAll('.answer');
+      let html = '';
+      for (let i = 0; i < questions.length; i++) {
+        if (questions[i].value.trim() && answers[i].value.trim()) {
+          html += `<div class="qa"><h3 style="color:${document.getElementById('accentColor').value}">${i+1}. ${questions[i].value}</h3><p>${answers[i].value}</p></div>`;
+        }
+      }
+      document.getElementById('posterContent').innerHTML = html;
+
+      const imgContainer = document.getElementById('posterImageContainer');
+      imgContainer.innerHTML = '';
+      if (uploadedImage) {
+        imgContainer.innerHTML = `<img src="${uploadedImage}" alt="Poster Icon">`;
+      }
+
+      document.getElementById('poster').style.background = document.getElementById('bgColor').value;
+      document.getElementById('poster').style.color = document.getElementById('textColor').value;
+    }
+
+    function enlargePoster() {
+      const poster = document.getElementById('poster').cloneNode(true);
+      poster.classList.add('poster');
+      const overlay = document.createElement('div');
+      overlay.classList.add('fullscreen');
+      const closeBtn = document.createElement('button');
+      closeBtn.textContent = 'Close';
+      closeBtn.classList.add('close-btn');
+      closeBtn.onclick = () => document.body.removeChild(overlay);
+      overlay.appendChild(closeBtn);
+      overlay.appendChild(poster);
+      document.body.appendChild(overlay);
+    }
+
+    async function generateCanvas() {
+      const poster = document.getElementById('poster');
+      const canvas = await html2canvas(poster, { scale: 3, useCORS: true });
+      const targetWidth = 1080;
+      const targetHeight = 1920;
+      const tempCanvas = document.createElement('canvas');
+      tempCanvas.width = targetWidth;
+      tempCanvas.height = targetHeight;
+      const ctx = tempCanvas.getContext('2d');
+      ctx.fillStyle = getComputedStyle(poster).backgroundColor || "#ffffff";
+      ctx.fillRect(0, 0, targetWidth, targetHeight);
+      const scale = Math.min(targetWidth / canvas.width, targetHeight / canvas.height);
+      const x = (targetWidth - canvas.width * scale) / 2;
+      const y = (targetHeight - canvas.height * scale) / 2;
+      ctx.drawImage(canvas, x, y, canvas.width * scale, canvas.height * scale);
+      return tempCanvas;
+    }
+
+    async function downloadPoster() {
+      try {
+        const tempCanvas = await generateCanvas();
+        tempCanvas.toBlob(function(blob) {
+          const link = document.createElement('a');
+          link.download = 'poster_whatsapp.png';
+          link.href = URL.createObjectURL(blob);
+          link.click();
+          URL.revokeObjectURL(link.href);
+        }, 'image/png');
+      } catch (err) {
+        alert('Error generating poster: ' + err.message);
+        console.error(err);
+      }
+    }
+
+    async function copyPoster() {
+      try {
+        const tempCanvas = await generateCanvas();
+        tempCanvas.toBlob(async function(blob) {
+          const item = new ClipboardItem({ 'image/png': blob });
+          await navigator.clipboard.write([item]);
+          alert('Poster copied! Now paste into WhatsApp Status.');
+        });
+      } catch (err) {
+        alert('Error copying poster: ' + err.message);
+        console.error(err);
+      }
+    }
+
+    addQA();
+  </script>
+</body>
+</html>
